@@ -2,13 +2,20 @@
 
 A small, self-hosted home dashboard for Windows. HomeTap runs separately from EarTap. The dashboard is available only on the PC running the hub.
 
+![HomeTap dashboard showing sample devices](docs/dashboard.png)
+
 ## Run on Windows
 
-1. Download **HomeTap.exe** from the newest [Windows preview](https://github.com/detok/hometap/releases). This is an unsigned x64 preview. A SHA-256 checksum is included with the release.
-2. Run the executable and leave the console open. Open [HomeTap](http://127.0.0.1:8765) on that PC if the browser does not open automatically. Use Ctrl+C in the console to stop it.
-3. Select **Explore demo** for simulated controls, or connect a device. **Connections** shows refresh time, errors, token replacement and removal options. The first cloud connection must be added before physical devices appear for that account.
+1. If upgrading from the 0.1 console, press **Ctrl+C** in that window first. Your saved connections stay in place under the same Windows account.
+2. Download **HomeTapSetup.exe** from the newest [Windows preview](https://github.com/detok/hometap/releases). Run it once for your Windows account. This x64 preview is unsigned.
+3. Click the house icon near the clock to open [HomeTap](http://127.0.0.1:8765). Look under the hidden icons arrow if needed. The icon changes color when a connection needs attention.
+4. Choose **Explore demo** to try simulated controls, or use **Connections** to link hardware. Select a device name for its full controls. Star devices like Yamaha Zone 2 for quick access in **Favorites** in this browser.
 
-For source builds, install Python 3.12 and run Start.cmd. To run the tests after setup, run `.venv\Scripts\python.exe -m unittest discover -s tests -v`. Each push to main builds a Windows prerelease after tests. Replace the executable manually while stopped to update it.
+Closing the browser leaves the hub running. Right-click the house for **Connections and settings**, **Restart HomeTap** or **Exit HomeTap**. Launch HomeTap from Start to bring it back. **Start with Windows** is optional and off by default.
+
+**Automatic updates** is on by default. HomeTap checks GitHub after startup and every six hours for newer builds including previews. It verifies the installer against the SHA-256 checksum from the same release and restarts the hub to install. Turn it off in the tray menu to update manually with **Check for updates**. Uninstall through Windows Settings → Apps → Installed apps. Saved connections remain available for reinstallation. Remove them in Connections before uninstalling to clear them.
+
+For source builds, install Python 3.12 and run Start.cmd. The development server uses a console. Stop it with Ctrl+C. To run the tests after setup, run `.venv\Scripts\python.exe -m unittest discover -s tests -v`. Each push to main builds a Windows prerelease after tests.
 
 ## Connect your devices
 

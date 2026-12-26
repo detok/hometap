@@ -215,8 +215,8 @@ async def guard(request,handler):
     return response
 
 
-def make_app():
-    hub=Hub()
+def make_app(hub=None):
+    hub=hub or Hub()
     app=web.Application(middlewares=[guard],client_max_size=16384)
     app.on_startup.append(hub.startup)
     app.on_cleanup.append(hub.shutdown)
@@ -230,18 +230,45 @@ def make_app():
 
 
 async def serve():
-    runner=web.AppRunner(make_app(),access_log=None)
-    await runner.setup()
-    try:
-        await web.TCPSite(runner,"127.0.0.1",PORT).start()
-        print("HomeTap is running at "+BASE+"   |   Ctrl+C to stop",flush=True)
-        if "--no-browser" not in sys.argv:
-            webbrowser.open(BASE)
-        await asyncio.Event().wait()
-    finally:
-        await runner.cleanup()
+    desktop=None
+    if sys.platform=="win32" and getattr(sys,"frozen",False):
+        from desktop import Desktop
+        desktop=Desktop(BASE)
+        if desktop.duplicate:
+            if "--no-browser" not in sys.argv:
+                webbrowser.open(BASE)
+            return
+    while True:
+        hub=Hub()
+        runner=web.AppRunner(make_app(hub),access_log=None)
+        await runner.setup()
+        try:
+            await web.TCPSite(runner,"127.0.0.1",PORT).start()
+            if desktop:
+                await desktop.run(hub)
+            else:
+                print("HomeTap is running at "+BASE+"   |   Ctrl+C to stop",flush=True)
+                if "--no-browser" not in sys.argv:
+                    webbrowser.open(BASE)
+                await asyncio.Event().wait()
+        finally:
+            await runner.cleanup()
+        if not desktop or not desktop.restart:
+            break
+        import subprocess
+        desktop.mutex.Close()
+        subprocess.Popen([sys.executable,"--no-browser"])
+        break
 
 
 if __name__=="__main__":
-    with contextlib.suppress(KeyboardInterrupt):
+    try:
         asyncio.run(serve())
+    except KeyboardInterrupt:
+        pass
+    except Exception as exc:
+        if sys.platform!="win32" or not getattr(sys,"frozen",False):
+            raise
+        import ctypes
+        ctypes.windll.user32.MessageBoxW(None,"Could not start HomeTap. Close any old HomeTap console and try again.\n"+str(exc),"HomeTap",16)
+        sys.exit(1)

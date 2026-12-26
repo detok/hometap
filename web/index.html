@@ -1,10 +1,20 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>HomeTap</title><link rel="stylesheet" href="/style.css"><script defer src="/app.js"></script></head>
-<body><header><div class="wrap bar"><div class="logo"><svg width="34" height="34" viewBox="0 0 36 36"><rect width="36" height="36" rx="11" fill="#15584d"/><path d="M8 17L18 8L28 17V27H21V19H15V27H8Z" stroke="#f5fff7" fill="none" stroke-width="2.6" stroke-linejoin="round"/></svg>HomeTap</div>
-<nav><button data-do="home">Home</button><button data-do="connections">Connections</button></nav>
-<span class="online" id="online">Connecting</span></div></header>
-<main class="wrap" id="main"></main>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#101315">
+<title>HomeTap</title>
+<link rel="stylesheet" href="/style.css">
+<script defer src="/app.js"></script>
+</head>
+<body>
+<aside>
+<div class="logo"><svg width="32" height="32" viewBox="0 0 32 32"><rect width="32" height="32" rx="9" fill="#7cf3c1"/><path d="M4 15 16 5 28 15 26 18 25 17V27H18V18H14V27H7V17L6 18Z" fill="#102721"/></svg>HomeTap</div>
+<nav id="nav"></nav>
+<div class="hub"><span id="online">Connecting</span><small id="time"></small></div>
+</aside>
+<main id="main"></main>
 <dialog id="details"><div id="body"></div></dialog>
 <div id="toast" role="status"></div>
 </body></html>

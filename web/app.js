@@ -9,10 +9,7 @@ const providers={
 };
 const escapeHtml=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const e=escapeHtml;
-const art=k=>`<div class="art ${k}"><svg aria-hidden="true"><use href="/icons.svg#${k==='dryer'?'washer':k}"/></svg></div>`;
-const btn=(text,op,cls='',extra='')=>`<button type="button" class="${cls}" data-do="${op}" ${extra}>${e(text)}</button>`;
-const section=(title,sub,action='')=>`<div class="between lead"><div><h1>${e(title)}</h1><p>${e(sub)}</p></div>${action}</div>`;
-let links={}, demo=false,page='home',filter='All',current=null,active=false,busy=false,notice,version=0;
+let links={}, demo=false,page=location.hash==='#connections'?'connections':'home',filter='All',current=null,active=false,busy=false,notice,version=0;
 let sample=[
  {name:'Living room',kind:'receiver',state:'AirPlay',db:-36,on:true,controls:['off','quieter','mute','louder','source'],sources:{AirPlay:'AirPlay',HDMI1:'Console'}},
  {name:'Reading lamp',kind:'light',on:true,state:'On',brightness:72,controls:['off','brightness','color'],colors:['Warm','Daylight','Amber','Rose','Violet','Blue','Mint']},
@@ -36,26 +33,72 @@ function desc(r){
  if(r.color)parts.push(r.color);
  return parts.join(' · ');
 }
+const icon=k=>`<svg class="ico" aria-hidden="true"><use href="/icons.svg#${k}"/></svg>`;
+const art=k=>`<div class="art ${k}">${icon(k)}</div>`;
+const btn=(text,op,cls='',extra='')=>`<button type="button" class="${cls}" data-do="${op}" ${extra}>${e(text)}</button>`;
+const section=(title,sub,action='')=>`<div class="between lead"><div><div class="date">${new Date().toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric'})}</div><h1>${e(title)}</h1><p>${e(sub)}</p></div>${action}</div>`;
+const favorites=new Set(JSON.parse(localStorage.getItem('hometap.stars')||'[]'));
+const uid=r=>JSON.stringify([r.id,r.uid]);
+const starred=r=>favorites.has(uid(r));
+const counts=(n,noun)=>n+' '+noun+(n===1?'':'s');
+const groupIcons={'TV & audio':'audio',Lighting:'light',Laundry:'washer',Switches:'switch'};
+function nav(all){
+ const item=(k,name,ic,n)=>`<button data-do="${k==='connections'?'connections':'filter'}" data-filter="${e(k)}" class="${(page==='connections'?k==='connections':filter===k)?'selected':''}">${icon(ic)}<span>${name}</span>${n!=null?'<small>'+n+'</small>':''}</button>`;
+ $('#nav').innerHTML=item('All','Overview','grid',all.length)+(all.length?item('Favorites','Favorites','star',all.filter(starred).length):'')+
+ item('connections','Connections','link')+
+ (all.length?'<div class="eyebrow">Devices</div>'+Object.entries(groupIcons).map(([k,i])=>{const n=all.filter(r=>group(r)===k).length;return n?item(k,k,i,n):''}).join(''):'');
+}
+function provider(k,full=false){
+ const [name,kind,info,mode]=providers[k];
+ return `<button class="provider" data-do="link" data-kind="${k}" aria-label="Connect ${name}">${art(kind)}<span><b>${name}</b><small>${info}</small></span>${full?'<em>'+mode+'</em>':''}${icon('chev')}</button>`;
+}
+function device(r,i){
+ const has=k=>r.controls.includes(k);
+ const label=e(r.name), fav=starred(r);
+ const vol=r.db!=null?r.db+' dB':r.volume!=null?r.volume:'—';
+ const muted=r.muted;
+ const key=(k,v,ic='')=>has(k)?`<button data-do="quick" data-key="${k}" aria-label="${e(v)} ${label}" class="${k==='mute'&&muted?'muted':''}">${ic?icon(ic):v}</button>`:'';
+ let controls='',state=r.state;
+ const enabled=r.on||r.minutes>0||Date.parse(r.finish)>Date.now();
+ if(r.error){state='Unavailable';controls=btn('Check connection','connections','sub')}
+ else if(has('brightness')){
+  const v=r.on?Math.round(r.brightness||0):0;
+  controls=`<label class="dimmer"><span>Brightness</span><output>${v}%</output><input aria-label="${label} brightness" type="range" min="0" max="100" value="${v}" style="--pct:${v}%" data-quick="brightness"></label>`;
+ }else if(has('louder')||has('mute')){
+  controls=`<div class="volume">${key('mute',muted?'Unmute':'Mute',muted?'mute':'sound')}${key('quieter','−')}<strong>${muted?'Muted':e(vol)}</strong>${key('louder','+')}</div>`;
+ }else if(group(r)==='Laundry'){
+  controls=`<div class="cycle">${r.minutes>0?'<strong>'+e(r.minutes)+' <small>min left</small></strong>':r.finish&&Date.parse(r.finish)>Date.now()?'Until '+e(new Date(r.finish).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'})):'No active timer'}${enabled?'<i></i>':''}</div>`;
+ }else controls=`<div class="quiet">${r.on===false?'Power off':'Device details'}${icon('chev')}</div>`;
+ return `<article class="tile ${r.kind} ${enabled&&!r.error?'enabled':''}" data-index="${i}">
+ <div class="top">${art(r.kind)}<button class="fav ${fav?'lit':''}" data-do="star" aria-pressed="${fav}" aria-label="Favorite ${label}">${icon('star')}</button>
+ ${!r.error&&power(r)?`<button class="toggle ${r.on?'on':''}" role="switch" aria-checked="${r.on}" aria-label="Power ${label}" data-do="power"><i></i></button>`:''}</div>
+ <button data-do="open" class="name" aria-label="Open ${label}"><small>${providers[r.brand][0]}</small><b>${label}</b><span>${e(state)}${icon('chev')}</span></button>
+ <div class="quick">${controls}</div></article>`;
+}
 function render(){
- const all=rows(), count=Object.keys(links).length;
- document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('selected',b.dataset.do===page));
+ const all=rows(),count=Object.keys(links).length;
+ if(!['All','Favorites'].includes(filter)&&!all.some(r=>group(r)===filter))filter='All';
+ nav(all);
+ const addButton=btn('＋  Add device','add','primary');
  if(page==='connections'){
-  main.innerHTML=section('Connections','Manage devices and account access.',btn('+ Add connection','add','primary'))+
-  (count?'':'<div class="note">No connections yet. Add a device to start.</div>')+
-  Object.entries(links).map(([id,x])=>`<div class="link between" data-id="${id}"><div class="row">${art(providers[x.kind][1])}<div><h3>${e(x.name)}</h3><small>${e(x.host||providers[x.kind][0])} · ${x.rows.length} devices · ${x.updated?'Updated '+new Date(x.updated*1000).toLocaleTimeString():'Waiting'}</small>${x.error?`<p class="danger">${e(x.error)}</p>`:''}${x.kind==='webos'?'<label><input type="checkbox" data-alert '+(x.alerts?'checked':'')+'> Show laundry alerts on this TV</label>':''}</div></div><div class="actions">${btn('Refresh','refresh','secondary')}${x.kind==='samsung'||x.kind==='thinq'?btn('Replace token','link','secondary','data-kind="'+x.kind+'"'):''}${btn('Remove','remove','danger')}</div></div>`).join('');
+  main.innerHTML=section('Connections','Manage linked devices, access and alerts.',addButton)+
+  (count?'':'<div class="note">No connections yet. Choose Add device to get started.</div>')+
+  Object.entries(links).map(([id,x])=>`<div class="link between" data-id="${id}"><div class="row">${art(providers[x.kind][1])}<div><h3>${e(x.name)}</h3><small>${e(x.host||providers[x.kind][0])} · ${counts(x.rows.length,'device')} · ${x.updated?'Updated '+new Date(x.updated*1000).toLocaleTimeString():'Waiting'}</small>${x.error?`<p class="danger">${e(x.error)}</p>`:''}${x.kind==='webos'?'<label><input type="checkbox" data-alert '+(x.alerts?'checked':'')+'> Show laundry alerts on this TV</label>':''}</div></div><div class="actions">${btn('Refresh','refresh','secondary')}${x.kind==='samsung'||x.kind==='thinq'?btn('Replace token','link','secondary','data-kind="'+x.kind+'"'):''}${btn('Remove','remove','danger')}</div></div>`).join('');
   return;
  }
  if(!count&&!demo){
-  main.innerHTML=section('Connect your home','Choose a device or service to get started.',btn('Explore demo','demo','secondary'))+
-  '<div class="grid">'+Object.entries(providers).map(([k,[name,icon,info,mode]])=>`<article class="card">${art(icon)}<div><h3>${name}</h3><p>${info}</p></div><div class="between"><span class="pill">${mode}</span>${btn('Connect','link','go','data-kind="'+k+'" aria-label="Connect '+name+'"')}</div></article>`).join('')+'</div>';
+  main.innerHTML=section('Welcome home','Connect your first device or explore a sample setup.',btn('Explore demo','demo','secondary'))+
+  '<div class="intro"><div class="introMark">'+icon('home')+'</div><div><h2>Add a device</h2><p>Local devices use your home network. Cloud devices use a linked account.</p></div></div>'+
+  '<div class="providers">'+Object.keys(providers).map(k=>provider(k,true)).join('')+'</div>';
   return;
  }
- const groups=['All',...new Set(all.map(group))];
- if(!groups.includes(filter))filter='All';
  const issues=Object.values(links).filter(x=>x.error).length;
- main.innerHTML=section(demo?'Demo home':'My home',demo?'Simulated devices only. Nothing here controls your home.':all.length+' devices across '+count+' connections',demo?btn('Exit demo','home','primary'):btn('+ Add connection','add','primary'))+
- (issues&&!demo?`<div class="note between"><span>${issues} connection(s) need attention.</span>${btn('Review','connections','secondary')}</div>`:'')+
- '<div class="filters">'+groups.map(k=>btn(k,'filter',filter===k?'selected':'','data-filter="'+e(k)+'"')).join('')+'</div><div class="grid">'+all.map((r,i)=>filter!=='All'&&group(r)!==filter?'':`<article class="card" data-index="${i}">${art(r.kind)}<div><small>${providers[r.brand][0]}</small><h3>${e(r.name)}</h3><p>${e(desc(r))}</p></div><div class="between">${btn('Open','open','go','aria-label="Open '+e(r.name)+'"')}${!r.error&&power(r)?btn(r.on?'On':'Off','power','toggle '+(r.on?'on':'off'),'aria-label="Turn '+power(r)+' '+e(r.name)+'"'):'<span class="pill">'+e(group(r))+'</span>'}</div></article>`).join('')+'</div>';
+ const showing=all.map((r,i)=>[r,i]).filter(([r])=>filter==='All'||filter===group(r)||(filter==='Favorites'&&starred(r))).sort(([a],[b])=>Number(starred(b))-Number(starred(a)));
+ const title=filter==='All'?(demo?'Demo home':'My home'):filter;
+ const activeCount=showing.filter(([r])=>!r.error&&(r.on||r.minutes>0||Date.parse(r.finish)>Date.now())).length;
+ main.innerHTML=section(title,demo?'Sample devices · No commands are sent':counts(showing.length,'device')+'  ·  '+activeCount+' active',demo?btn('Exit demo','home','secondary'):addButton)+
+ (issues&&!demo?`<div class="note between"><span>${counts(issues,'connection')} need attention</span>${btn('Review','connections','secondary')}</div>`:'')+
+ (showing.length?'<div class="grid">'+showing.map(([r,i])=>device(r,i)).join('')+'</div>':'<div class="note">'+(filter==='Favorites'?'Select the star on a device to pin it here.':'Checking devices…')+'</div>');
 }
 function popup(title,content){
  body.innerHTML=`<div class="between"><h2>${e(title)}</h2>${btn('×','close','close','aria-label="Close"')}</div>${content}<div class="msg" role="alert"></div>`;
@@ -67,7 +110,7 @@ function message(s){
  clearTimeout(notice);notice=setTimeout(()=>$('#toast').classList.remove('show'),5200);
 }
 function add(){
- popup('Add a connection',Object.entries(providers).map(([k,[name,icon,info]])=>`<button class="choice" data-do="link" data-kind="${k}">${art(icon)}<span>${name}<small>${info}</small></span>→</button>`).join(''));
+ popup('Add a device',Object.keys(providers).map(k=>provider(k)).join(''));
 }
 function link(k,id){
  const [name,icon,info,mode,tip,url]=providers[k],cloud=mode==='Cloud',prev=links[id];
@@ -106,7 +149,11 @@ async function api(data){
   const changed=JSON.stringify(links)!==JSON.stringify(out);
   links=out;
   if(!active||changed&&!demo)render();
-  active=true;$('#online').textContent='Local hub';$('#online').className='online';
+  if(changed&&dialog.open&&current&&!demo&&!busy&&!body.contains(document.activeElement)){
+   const updated=rows().find(d=>d.id===current.id&&d.uid===current.uid);
+   if(updated)openCard(updated);
+  }
+  active=true;$('#online').textContent='Hub online';$('#online').className='online';
  }
 }
 async function perform(data,after){
@@ -141,15 +188,18 @@ document.addEventListener('click',ev=>{
  if(op==='add')add();
  if(op==='link')link(b.dataset.kind,id);
  if(op==='close')dialog.close();
- if(op==='filter'){filter=b.dataset.filter;render()}
+ if(op==='filter'){page='home';filter=b.dataset.filter;render()}
+ if(op==='star'&&r){const k=uid(r);if(starred(r))favorites.delete(k);else favorites.add(k);localStorage.setItem('hometap.stars',JSON.stringify([...favorites]));render()}
+ if(op==='quick'&&r)act(r,b.dataset.key);
  if(op==='open')openCard(r);
  if(op==='power')act(r,power(r));
  if(op==='act')act(current,b.dataset.key,b.dataset.value);
  if(op==='refresh'||op==='remove'&&confirm('Remove this connection and its saved credentials?'))perform({op,id},render);
 });
-document.addEventListener('input',ev=>{if(ev.target.type==='range')$('output').textContent=ev.target.value+'%'});
+document.addEventListener('input',ev=>{const b=ev.target;if(b.type==='range'){b.closest('label').querySelector('output').textContent=b.value+'%';b.style.setProperty('--pct',b.value+'%')}});
 document.addEventListener('change',ev=>{
  const b=ev.target;
+ if(b.dataset.quick){const r=rows()[Number(b.closest('[data-index]').dataset.index)];act(r,b.value==='0'?'off':b.dataset.quick,b.value);return}
  if(b.dataset.key&&b.value)act(current,b.dataset.key,b.value);
  if(b.hasAttribute('data-alert'))perform({op:'alerts',id:b.closest('[data-id]').dataset.id,value:b.checked},render);
 });
@@ -159,8 +209,12 @@ document.addEventListener('submit',ev=>{
  perform({op:'connect',...data},()=>{dialog.close();page='home';demo=false;filter='All';render()});
 });
 async function poll(){
- if(busy)return;
+ if(busy||document.querySelector('input[type=range]:active'))return;
  try{await api()}
  catch{active=false;$('#online').textContent='Hub offline';$('#online').className='online bad';if(!main.children.length)main.textContent='Waiting for the HomeTap service…'}
 }
+function clock(){$('#time').textContent=new Date().toLocaleTimeString([],{hour:'numeric',minute:'2-digit'})}
+clock();setInterval(clock,15000);
+dialog.addEventListener('close',()=>{current=null});
+window.addEventListener('hashchange',()=>{dialog.close();demo=false;filter='All';page=location.hash==='#connections'?'connections':'home';render()});
 poll();setInterval(poll,5000);
