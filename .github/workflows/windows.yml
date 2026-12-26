@@ -1,0 +1,51 @@
+name: HomeTap for Windows
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: hometap-windows
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install and test
+        shell: pwsh
+        run: |
+          python -m pip install -r requirements.txt pyinstaller==6.16.0
+          if ($LASTEXITCODE) { throw "Dependencies failed" }
+          node --check web/app.js
+          if ($LASTEXITCODE) { throw "JavaScript failed" }
+          python -m unittest discover -s tests -v
+          if ($LASTEXITCODE) { throw "Tests failed" }
+      - name: Bundle HomeTap
+        shell: pwsh
+        run: |
+          python -m PyInstaller --onefile --name HomeTap --add-data "web;web" --add-data "EARTAP-LICENSE;." --collect-all thinqconnect --collect-all aiowebostv --collect-all aiohue --collect-all awscrt --hidden-import win32crypt app.py
+          if ($LASTEXITCODE) { throw "Bundle failed" }
+          $p = Start-Process -FilePath dist/HomeTap.exe -ArgumentList '--no-browser' -PassThru -NoNewWindow
+          try {
+            for ($i=0; $i -lt 60; $i++) {
+              if ($p.HasExited) { throw "HomeTap exited" }
+              try {
+                $page = Invoke-WebRequest http://127.0.0.1:8765/
+                if ($page.Content -match 'HomeTap') { break }
+              } catch {}
+              Start-Sleep 1
+            }
+            if ($i -ge 60) { throw "HomeTap failed to start" }
+            Invoke-RestMethod http://127.0.0.1:8765/api -Headers @{'X-HomeTap'='1'}
+          } finally { taskkill /PID $p.Id /T /F }
+          (Get-FileHash dist/HomeTap.exe -Algorithm SHA256).Hash | Set-Content -Encoding ascii dist/HomeTap.exe.sha256
+      - name: Publish preview
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "v0.1.$env:GITHUB_RUN_NUMBER" dist/HomeTap.exe dist/HomeTap.exe.sha256 EARTAP-LICENSE --target $env:GITHUB_SHA --title "HomeTap 0.1.$env:GITHUB_RUN_NUMBER" --prerelease --notes "Windows x64 preview. Run HomeTap.exe and leave its console open. Open http://127.0.0.1:8765 on the same PC."

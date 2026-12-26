@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg">
+<defs>
+<linearGradient id="glass" x2=".8" y2="1"><stop stop-color="#3f6f75"/><stop offset="1" stop-color="#112932"/></linearGradient>
+<linearGradient id="metal" x2=".5" y2="1"><stop stop-color="#fff"/><stop offset="1" stop-color="#c7d3dc"/></linearGradient>
+<linearGradient id="shell" x2="1" y2="1"><stop stop-color="#fafafa"/><stop offset="1" stop-color="#acbdcb"/></linearGradient>
+<linearGradient id="screen" x2="1" y2=".7"><stop stop-color="#4b617f"/><stop offset="1" stop-color="#90d7c6"/></linearGradient>
+<linearGradient id="bulb" x2=".7" y2="1"><stop stop-color="#fffde5"/><stop offset=".6" stop-color="#ffda80"/><stop offset="1" stop-color="#ffae60"/></linearGradient>
+<linearGradient id="black" x2="1" y2="1"><stop stop-color="#475060"/><stop offset="1" stop-color="#171e27"/></linearGradient>
+</defs>
+<symbol id="tv" viewBox="0 0 180 126">
+<ellipse cx="90" cy="111" rx="74" ry="5" opacity=".08"/>
+<path d="M42 91l-10 19m106-19 10 19" stroke="#233644" stroke-width="5" stroke-linecap="round"/>
+<rect x="9" y="12" width="162" height="88" rx="6" fill="#1a2837"/>
+<rect x="13" y="16" width="154" height="79" rx="2" fill="url(#screen)"/>
+<circle cx="124" cy="42" r="16" fill="#fff2c7"/>
+<path d="M13 84Q40 23 98 66T167 62V95H13" fill="#4a838b"/>
+<path d="M13 69Q47 101 89 68T167 60V95H13" fill="#25515f"/>
+<path d="M13 82Q55 56 106 81T167 78V95H13" fill="#142f44"/>
+<path d="M86 97h8" stroke="#c1ebe0"/></symbol>
+<symbol id="receiver" viewBox="0 0 180 126">
+<ellipse cx="90" cy="103" rx="81" ry="6" opacity=".08"/>
+<path d="M25 91h130v12H25z" fill="#292e39"/><path d="M8 41L25 25H155L172 41" fill="#68727f"/>
+<path d="M30 29H150M26 33H154M22 37H158" stroke="#444c57" stroke-width="2"/>
+<rect x="8" y="40" width="164" height="58" rx="5" fill="url(#black)"/>
+<rect x="15" y="48" width="110" height="25" rx="3" fill="#121a21"/>
+<g stroke="#8ee7c6" stroke-width="2"><path d="M25 60h22m5 0h8m43 0h12M25 66h12m4 0h7"/><circle cx="23" cy="84" r="2" fill="#8ee7c6"/></g>
+<circle cx="147" cy="68" r="17" fill="#101921"/><circle cx="147" cy="68" r="15" fill="url(#black)" stroke="#7e8990"/>
+<path d="M147 55v6" stroke="#fff" stroke-width="2"/><path stroke="#87909b" stroke-width="3" stroke-dasharray="6 5" d="M44 84H119"/></symbol>
+<symbol id="light" viewBox="0 0 180 126">
+<ellipse cx="90" cy="115" rx="40" ry="4" opacity=".09"/>
+<g stroke="#db933c" stroke-linecap="round" stroke-width="3"><path d="M38 45H27M142 45h11M49 18L40 10M131 18l9-8M43 72l-9 5M137 72l9 5"/></g>
+<path d="M75 85H105V105Q90 124 75 105Z" fill="#7d8894"/><path stroke="#bdc8cb" stroke-width="4" d="M74 96l32-3M74 103l32-3"/>
+<path d="M55 45H125L106 89Q90 94 74 89Z" fill="url(#metal)"/>
+<path d="M53 45Q47 7 90 7T127 45Q90 54 53 45Z" fill="url(#bulb)"/>
+<path d="M64 32Q68 18 83 17" stroke="#fffce4" stroke-width="6" fill="none" stroke-linecap="round"/></symbol>
+<symbol id="washer" viewBox="0 0 180 126">
+<ellipse cx="90" cy="115" rx="58" ry="5" opacity=".08"/>
+<rect x="49" y="9" width="87" height="105" rx="8" fill="#9aaec0"/>
+<rect x="44" y="9" width="87" height="105" rx="8" fill="url(#metal)"/>
+<path d="M44 35h87" stroke="#a5b6c1"/><rect x="54" y="18" width="24" height="9" rx="2" fill="#adbdcc"/><rect x="99" y="17" width="24" height="11" rx="2" fill="#293747"/>
+<circle cx="88" cy="22" r="7" fill="url(#shell)" stroke="#a2b3c5"/>
+<circle cx="87" cy="72" r="31" fill="url(#shell)"/><circle cx="87" cy="72" r="26" fill="url(#glass)" stroke="#253c4b" stroke-width="4"/>
+<path d="M66 76Q75 66 87 76T108 76Q87 110 66 76" fill="#81becf"/><path d="M71 66Q74 57 85 55" stroke="#cfe6ef" stroke-width="4" fill="none" stroke-linecap="round"/></symbol>
+<symbol id="switch" viewBox="0 0 180 126">
+<ellipse cx="90" cy="110" rx="59" ry="6" opacity=".08"/>
+<rect x="36" y="20" width="108" height="87" rx="22" fill="#acb2c6"/>
+<rect x="36" y="12" width="108" height="87" rx="22" fill="url(#metal)"/>
+<g stroke="#6464a4" stroke-width="3" fill="#e0e0ff">
+<circle cx="90" cy="55" r="10"/><path d="M90 45V33M81 58L67 69M99 58L113 69M81 51L66 44M99 51L114 44"/>
+<circle cx="90" cy="29" r="5"/><circle cx="63" cy="42" r="5"/><circle cx="117" cy="42" r="5"/><circle cx="65" cy="71" r="5"/><circle cx="115" cy="71" r="5"/></g>
+<path stroke="#398675" stroke-width="3" d="M83 103h14"/></symbol>
+</svg>
