@@ -1,16 +1,19 @@
 name: HomeTap for Windows
 on:
   push:
-    branches: [main]
+    branches: [main, windows-preview]
   workflow_dispatch:
 permissions:
   contents: write
 concurrency:
-  group: hometap-windows
+  group: hometap-windows-${{ github.ref }}
   cancel-in-progress: true
 jobs:
   build:
     runs-on: windows-latest
+    timeout-minutes: 15
+    env:
+      HT_VERSION: 0.2.${{ github.run_number }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -19,33 +22,60 @@ jobs:
       - name: Install and test
         shell: pwsh
         run: |
-          python -m pip install -r requirements.txt pyinstaller==6.16.0
+          python -m pip install -r requirements.txt pyinstaller==6.16.0 pillow
           if ($LASTEXITCODE) { throw "Dependencies failed" }
           node --check web/app.js
           if ($LASTEXITCODE) { throw "JavaScript failed" }
           python -m unittest discover -s tests -v
           if ($LASTEXITCODE) { throw "Tests failed" }
-      - name: Bundle HomeTap
+      - name: Package tray app and setup
         shell: pwsh
         run: |
-          python -m PyInstaller --onefile --name HomeTap --add-data "web;web" --add-data "EARTAP-LICENSE;." --collect-all thinqconnect --collect-all aiowebostv --collect-all aiohue --collect-all awscrt --hidden-import win32crypt app.py
+          "VERSION='$env:HT_VERSION'" | Set-Content version.py
+          python make_icons.py
+          if ($LASTEXITCODE) { throw "Icons failed" }
+          python -m PyInstaller --onedir --windowed --name HomeTap --icon web/home.ico --add-data "web;web" --add-data "EARTAP-LICENSE;." --collect-all thinqconnect --collect-all aiowebostv --collect-all aiohue --collect-all awscrt --hidden-import win32crypt app.py
           if ($LASTEXITCODE) { throw "Bundle failed" }
-          $p = Start-Process -FilePath dist/HomeTap.exe -ArgumentList '--no-browser' -PassThru -NoNewWindow
-          try {
-            for ($i=0; $i -lt 60; $i++) {
-              if ($p.HasExited) { throw "HomeTap exited" }
+          'HomeTap' | Set-Content dist/HomeTap/installed.flag
+          $compiler = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (!(Test-Path $compiler)) { choco install innosetup -y --no-progress }
+          & $compiler HomeTap.iss
+          if ($LASTEXITCODE) { throw 'Installer compilation failed' }
+      - name: Exercise installer, tray, hub, upgrade and uninstall
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          function Invoke-Setup($exe,$options) {
+            $p=Start-Process $exe -ArgumentList $options -Wait -PassThru
+            if ($p.ExitCode) { throw "Setup failed with $($p.ExitCode)" }
+          }
+          $dir="$env:LOCALAPPDATA\Programs\HomeTap"
+          Invoke-Setup dist/HomeTapSetup.exe '/VERYSILENT /NORESTART /SUPPRESSMSGBOXES'
+          $process=Start-Process "$dir\HomeTap.exe" -ArgumentList '--no-browser' -PassThru
+          function Test-Hub {
+            for ($i=0; $i -lt 45; $i++) {
               try {
                 $page = Invoke-WebRequest http://127.0.0.1:8765/
                 if ($page.Content -match 'HomeTap') { break }
               } catch {}
               Start-Sleep 1
             }
-            if ($i -ge 60) { throw "HomeTap failed to start" }
+            if ($i -ge 45) { throw "HomeTap failed to start" }
             Invoke-RestMethod http://127.0.0.1:8765/api -Headers @{'X-HomeTap'='1'}
-          } finally { taskkill /PID $p.Id /T /F }
-          (Get-FileHash dist/HomeTap.exe -Algorithm SHA256).Hash | Set-Content -Encoding ascii dist/HomeTap.exe.sha256
+            Start-Sleep 2
+            python -c "import win32gui; assert win32gui.FindWindow('HomeTapTray','HomeTap')"
+            if ($LASTEXITCODE) { throw 'Tray missing' }
+          }
+          Test-Hub
+          $setup=Start-Process dist/HomeTapSetup.exe -ArgumentList '/VERYSILENT /NORESTART /SUPPRESSMSGBOXES /UPDATE=1' -PassThru
+          if (!$setup.WaitForExit(90000) -or $setup.ExitCode -or !$process.HasExited) { throw 'Update failed' }
+          Test-Hub
+          Invoke-Setup "$dir\unins000.exe" '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART'
+          if (Test-Path "$dir\HomeTap.exe") { throw 'Uninstall failed' }
+          (Get-FileHash dist/HomeTapSetup.exe -Algorithm SHA256).Hash | Set-Content -Encoding ascii dist/HomeTapSetup.exe.sha256
       - name: Publish preview
+        if: github.ref == 'refs/heads/main'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "v0.1.$env:GITHUB_RUN_NUMBER" dist/HomeTap.exe dist/HomeTap.exe.sha256 EARTAP-LICENSE --target $env:GITHUB_SHA --title "HomeTap 0.1.$env:GITHUB_RUN_NUMBER" --prerelease --notes "Windows x64 preview. Run HomeTap.exe and leave its console open. Open http://127.0.0.1:8765 on the same PC."
+          gh release create "v$env:HT_VERSION" dist/HomeTapSetup.exe dist/HomeTapSetup.exe.sha256 EARTAP-LICENSE --target $env:GITHUB_SHA --title "HomeTap $env:HT_VERSION" --prerelease --notes "Per-user Windows x64 installer. Close the old 0.1 console first. Left-click the tray house to open HomeTap. Right-click for settings or Exit."
