@@ -39,3 +39,7 @@ No ports need to be opened. Keep the service on loopback and use it on a trusted
 On Windows, connection details are protected with DPAPI for the current user in `%LOCALAPPDATA%\HomeTap\devices.dat`. Non-Windows development runs use a private plaintext file at `~/.local/share/HomeTap/devices.dat`. Remove connections to clear saved tokens. Revoke them at the provider to invalidate them.
 
 The Yamaha adapter derives from [EarTap](https://github.com/detok/eartap) under its [MIT license](EARTAP-LICENSE). Hardware behavior depends on firmware, region, network and model. Tests simulate devices and cannot establish physical compatibility.
+
+## Yamaha Classic appearance
+
+Choose Yamaha Classic in the dashboard's Appearance selector. HomeTap requests the original RX-V677 JPEG artwork from your connected Yamaha receiver (HTTP port 80, `/Images/img0.jpg` through `/Images/img10.jpg`), validates the expected sprite dimensions, and stores it in `%LOCALAPPDATA%\\HomeTap\\Themes\\YamahaClassic`. The graphics are not shipped in the installer or stored in Git. If the receiver is offline after caching, the artwork still works. Use Refresh receiver artwork to recache; a failed download leaves the previous cache intact. Other receiver models may have incompatible artwork; the classic theme has a CSS fallback until compatible files are available. The UI uses HomeTap's device actions, not the receiver's HTML or scripts. Modern remains available and your selection is remembered in this browser.

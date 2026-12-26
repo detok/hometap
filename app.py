@@ -11,6 +11,7 @@ import webbrowser
 import aiohttp
 from aiohttp import web
 from devices import ADAPTERS, Problem, private_ip
+from receiver_artwork import ReceiverArtwork
 
 PORT=8765
 BASE=f"http://127.0.0.1:{PORT}"
@@ -208,7 +209,7 @@ class Hub:
 async def guard(request,handler):
     if request.host!=f"127.0.0.1:{PORT}" or request.headers.get("Origin",BASE)!=BASE:
         raise web.HTTPForbidden()
-    if request.path=="/api" and request.headers.get("X-HomeTap")!="1":
+    if request.path in ("/api","/theme") and request.headers.get("X-HomeTap")!="1":
         raise web.HTTPForbidden()
     response=await handler(request)
     response.headers.update({"Cache-Control":"no-store","Content-Security-Policy":"default-src 'self'; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'","X-Content-Type-Options":"nosniff"})
@@ -224,7 +225,11 @@ def make_app(hub=None):
     app.router.add_post("/api",hub.api)
     async def asset(req):
         return web.FileResponse(WEB/(req.path[1:] or "index.html"))
-    for path in ("/","/app.js","/style.css","/icons.svg"):
+    artwork=ReceiverArtwork(STORE.parent/"Themes"/"YamahaClassic",hub)
+    app.router.add_get("/theme",artwork.endpoint)
+    app.router.add_post("/theme",artwork.endpoint)
+    app.router.add_get("/theme-art/{name}",artwork.asset)
+    for path in ("/","/app.js","/style.css","/icons.svg","/classic.css","/theme.js"):
         app.router.add_get(path,asset)
     return app
 
