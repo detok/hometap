@@ -110,8 +110,8 @@
  };
  async function runBatch(scope,k,v){
   if(batch||busy)return;
-  const lamps=rows().filter(r=>group(r)==='Lighting'), group=scope==='all'?lamps:scope.startsWith('device:')?lamps.filter(r=>uid(r)===scope.slice(7)):lamps.filter(r=>keyFor(r)===scope);
-  const targets=group.filter(r=>can(r,k)&&(k!=='color'||r.colors?.includes(v))).map(uid);
+  const lamps=rows().filter(r=>group(r)==='Lighting'), scopedLights=scope==='all'?lamps:scope.startsWith('device:')?lamps.filter(r=>uid(r)===scope.slice(7)):lamps.filter(r=>keyFor(r)===scope);
+  const targets=scopedLights.filter(r=>can(r,k)&&(k!=='color'||r.colors?.includes(v))).map(uid);
   if(!targets.length)return;
   if(scope==='all'&&['on','off'].includes(k)&&!confirm((k==='on'?'Turn on':'Turn off')+' all '+targets.length+' controllable lights?'))return;
   batch=true;busy=true;let succeeded=0, failed=0;
@@ -133,7 +133,7 @@
   else if(op==='select'&&r){if(mode==='Lighting'||mode==='TV & audio'){selected=uid(r);render();}else if(mode==='All'){filter=group(r);page='home';render();selected=uid(r);render();}else openCard(r);}
   else if(op==='star'&&r){const id=uid(r);if(favorites.has(id))favorites.delete(id);else favorites.add(id);localStorage.setItem('hometap.stars',JSON.stringify([...favorites]));render();}
   else if(op==='action'&&r)act(r,b.dataset.key,b.dataset.value);
-  else if(op==='batch')runBatch(b.dataset.scope,b.dataset.key,b.dataset.value);
+  else if(op==='batch')return runBatch(b.dataset.scope,b.dataset.key,b.dataset.value);
   else if(op==='clear'){selected='';render();}
   else if(op==='add')add();
   else if(op==='demo'){page='home';filter='All';demo=true;render();}
@@ -143,7 +143,7 @@
  document.addEventListener('change',ev=>{
   const t=ev.target;if(!t.dataset.ccRange||busy||batch||document.documentElement.dataset.theme!=='command')return;
   const v=Math.round(clamp(t.value));
-  if(t.dataset.ccRange==='batch')runBatch(t.dataset.scope,'brightness',v);
+  if(t.dataset.ccRange==='batch')return runBatch(t.dataset.scope,'brightness',v);
   else{const r=rows()[Number(t.dataset.index)];if(r&&can(r,'brightness'))act(r,'brightness',v);}
  });
 })();
