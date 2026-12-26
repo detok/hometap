@@ -48,7 +48,7 @@ async def download(session,url,limit):
 async def check(current):
     import json
     async with aiohttp.ClientSession(headers={"User-Agent":"HomeTap/"+current},timeout=aiohttp.ClientTimeout(total=150)) as session:
-        tag=select(json.loads(await download(session,API,2_000_000)),current)
+        tag=select(json.loads(await download(session,API+'?per_page=100',12_000_000)),current)
         if not tag:
             return None
         url=ROOT+tag+"/HomeTapSetup.exe"
@@ -66,3 +66,38 @@ async def check(current):
         with tempfile.NamedTemporaryFile(dir=root,prefix="HomeTap-",suffix=".exe",delete=False) as stage:
             stage.write(data)
         return tag[1:],Path(stage.name)
+
+def select_ui(assets,current_revision):
+    names={a.get("name","") for a in assets}
+    revisions=[]
+    for name in names:
+        m=re.fullmatch(r"HomeTapUI-([0-9]+)\.zip",name)
+        if m and name+".sha256" in names and int(m.group(1))>current_revision:
+            revisions.append(int(m.group(1)))
+    return max(revisions,default=None)
+
+
+async def check_interface(current,interface,apply=True):
+    """UI assets live on their exact compatible core release, not a new release tag."""
+    import json
+    async with aiohttp.ClientSession(headers={"User-Agent":"HomeTap/"+current},timeout=aiohttp.ClientTimeout(total=60)) as session:
+        release=json.loads(await download(session,API+"/tags/v"+current,12_000_000))
+        assets=[]
+        for page in range(1,21):
+            part=json.loads(await download(session,API+"/"+str(int(release["id"]))+"/assets?per_page=100&page="+str(page),2_000_000))
+            assets.extend(part)
+            if len(part)<100:
+                break
+        revision=select_ui(assets,interface.revision)
+        if revision is None:
+            return None
+        if not apply:
+            return revision
+        url=ROOT+"v"+current+"/HomeTapUI-"+str(revision)+".zip"
+        expected=(await download(session,url+".sha256",256)).decode("ascii").strip().lower()
+        data=await download(session,url,22_000_000)
+        if not re.fullmatch(r"[0-9a-f]{64}",expected) or hashlib.sha256(data).hexdigest()!=expected:
+            raise ValueError("Interface checksum mismatch")
+        import asyncio
+        await asyncio.to_thread(interface.install,data,revision)
+        return revision

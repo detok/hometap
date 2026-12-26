@@ -15,7 +15,7 @@ import win32event
 import win32con
 import win32gui
 import winreg
-from updates import check
+from updates import check, check_interface
 from version import VERSION
 
 NAME = "HomeTap"
@@ -100,7 +100,7 @@ class Desktop:
             add(6,"Restart HomeTap")
             add(7,"Exit HomeTap")
             sep()
-            add(8,"HomeTap  "+VERSION,False,False)
+            add(8,"Engine "+VERSION+"  /  UI "+str(self.hub.interface.revision),False,False)
             x,y=win32gui.GetCursorPos()
             # Windows can deny foreground activation. Still show the menu.
             user32.SetForegroundWindow(self.hwnd)
@@ -178,8 +178,16 @@ class Desktop:
         try:
             available=await check(VERSION)
             if not available:
-                if manual:
-                    await asyncio.to_thread(message,"HomeTap "+VERSION+" is up to date.")
+                if not manual and not get(PREF,"AutoUpdate",1):
+                    return
+                revision=await check_interface(VERSION,self.hub.interface,apply=not manual)
+                if manual and revision:
+                    if await asyncio.to_thread(message,"Interface update "+str(revision)+" available. Install without restarting HomeTap?",4)==6:
+                        revision=await check_interface(VERSION,self.hub.interface)
+                        if revision:
+                            await asyncio.to_thread(message,"Interface "+str(revision)+" installed. Refresh your browser. No restart required.")
+                elif manual:
+                    await asyncio.to_thread(message,"Engine "+VERSION+" / UI "+str(self.hub.interface.revision)+" are up to date.")
                 return
             version,path=available
             if manual:
@@ -199,7 +207,7 @@ class Desktop:
         except Exception as exc:
             if manual:
                 await asyncio.to_thread(message,"Update failed. Your current install is unchanged.\n"+str(exc))
-            self.next_check=time.monotonic()+1800
+            self.next_check=time.monotonic()+300
         finally:
             self.checking=False
 
@@ -221,7 +229,7 @@ class Desktop:
                     self.warning=warning
                     win32gui.PostMessage(self.hwnd,WM_TRAY+1,0,0)
                 if INSTALLED and time.monotonic()>=self.next_check:
-                    self.next_check=time.monotonic()+6*3600
+                    self.next_check=time.monotonic()+300
                     if get(PREF,"AutoUpdate",1):
                         asyncio.create_task(self.update(False))
                 await asyncio.sleep(.35)

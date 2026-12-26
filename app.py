@@ -12,6 +12,8 @@ import aiohttp
 from aiohttp import web
 from devices import ADAPTERS, Problem, private_ip
 from receiver_artwork import ReceiverArtwork
+from ui_updates import Interface
+from version import VERSION
 
 PORT=8765
 BASE=f"http://127.0.0.1:{PORT}"
@@ -266,14 +268,26 @@ def make_app(hub=None):
     app.on_cleanup.append(hub.shutdown)
     app.router.add_get("/api",hub.api)
     app.router.add_post("/api",hub.api)
+    hub.interface=Interface(WEB,STORE.parent/"Interface",VERSION)
+    async def index(req):
+        return web.Response(text=hub.interface.index(),content_type="text/html")
     async def asset(req):
-        return web.FileResponse(WEB/(req.path[1:] or "index.html"))
+        name=req.match_info.get("name",req.path[1:])
+        raw=req.match_info.get("revision")
+        p=hub.interface.asset(name,int(raw) if raw is not None else None)
+        if p is None:
+            raise web.HTTPNotFound()
+        return web.FileResponse(p)
+    async def version_status(req):
+        return web.json_response(dict(core=VERSION,interface=hub.interface.revision))
     artwork=ReceiverArtwork(STORE.parent/"Themes"/"YamahaClassic",hub)
     app.router.add_get("/theme",artwork.endpoint)
     app.router.add_post("/theme",artwork.endpoint)
     app.router.add_get("/theme-art/{name}",artwork.asset)
-    for path in ("/","/app.js","/style.css","/icons.svg","/classic.css","/theme.js","/original.css","/original.js","/command.css","/command.js"):
-        app.router.add_get(path,asset)
+    app.router.add_get("/",index)
+    app.router.add_get("/update-status",version_status)
+    app.router.add_get(r"/ui/{revision:[0-9]{1,12}}/{name:.+}",asset)
+    app.router.add_get("/{name:.+}",asset)
     return app
 
 
