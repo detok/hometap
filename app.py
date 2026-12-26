@@ -229,7 +229,7 @@ def make_app(hub=None):
     app.router.add_get("/theme",artwork.endpoint)
     app.router.add_post("/theme",artwork.endpoint)
     app.router.add_get("/theme-art/{name}",artwork.asset)
-    for path in ("/","/app.js","/style.css","/icons.svg","/classic.css","/theme.js","/original.css","/original.js"):
+    for path in ("/","/app.js","/style.css","/icons.svg","/classic.css","/theme.js","/original.css","/original.js","/command.css","/command.js"):
         app.router.add_get(path,asset)
     return app
 

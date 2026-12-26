@@ -30,6 +30,10 @@ jobs:
           if ($LASTEXITCODE) { throw 'Theme script syntax failed' }
           node --check web/original.js
           if ($LASTEXITCODE) { throw "JavaScript failed" }
+          node --check web/command.js
+          if ($LASTEXITCODE) { throw "Command Center syntax failed" }
+          node tests/command_smoke.cjs
+          if ($LASTEXITCODE) { throw "Command Center render tests failed" }
           python -m unittest discover -s tests -v
           if ($LASTEXITCODE) { throw "Tests failed" }
       - name: Package tray app and setup

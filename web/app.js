@@ -98,7 +98,8 @@ function lighting(items){
 }
 function render(){
  const all=rows(),count=Object.keys(links).length;
- if(!['All','Favorites'].includes(filter)&&!all.some(r=>group(r)===filter))filter='All';
+ if(document.documentElement.dataset.theme!=='command'&&!['All','Favorites'].includes(filter)&&!all.some(r=>group(r)===filter))filter='All';
+ if(window.commandRender?.())return;
  nav(all);
  const addButton=btn('＋  Add device','add','primary');
  if(page==='connections'){
@@ -180,11 +181,11 @@ async function api(data){
 }
 async function perform(data,after){
  if(busy)return;
- busy=true;document.querySelectorAll('button,input,select').forEach(b=>b.disabled=true);
+ busy=true;const locked=[...document.querySelectorAll('button,input,select')].filter(b=>!b.disabled);locked.forEach(b=>b.disabled=true);
  if(dialog.open)message(data.op==='connect'?'Connecting…':'Updating…');
  try{await api(data);after?.()}
  catch(err){message(err.message)}
- finally{busy=false;document.querySelectorAll('button,input,select').forEach(b=>b.disabled=false)}
+ finally{busy=false;locked.forEach(b=>b.disabled=false)}
 }
 function act(r,key,value){
  if(!r||!r.controls.includes(key))return;
