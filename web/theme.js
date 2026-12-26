@@ -6,8 +6,9 @@
  const headers={'X-HomeTap':'1','Content-Type':'application/json'};
  let ready=false, pending=false;
  function apply(){
-  const classic=select.value==='classic';
-  root.dataset.theme=classic?'classic':'modern';
+  const classic=select.value!=='modern', previous=root.dataset.theme;
+  root.dataset.theme=select.value;
+  if(previous!==root.dataset.theme&&typeof render==='function')render();
   root.dataset.artwork=ready?'ready':'missing';
   refresh.hidden=!classic; source.hidden=!classic||source.options.length<2; status.hidden=!classic;
  }
@@ -23,7 +24,7 @@
   return data;
  }
  async function load(force=false){
-  if(pending||select.value!=='classic')return;
+  if(pending||select.value==='modern')return;
   pending=true; refresh.disabled=true; say('Checking receiver artwork…');
   try{
    const info=await inspect();
@@ -38,10 +39,10 @@
   }catch(e){say((ready?'Using cached artwork. ':'')+e.message);}
   finally{pending=false;refresh.disabled=false;apply();}
  }
- try{select.value=localStorage.getItem('hometap.theme')==='classic'?'classic':'modern';}catch{}
+ try{const stored=localStorage.getItem('hometap.theme');select.value=['classic','original'].includes(stored)?stored:'modern';}catch{}
  apply();
  select.addEventListener('change',()=>{try{localStorage.setItem('hometap.theme',select.value)}catch{}apply();load();});
  refresh.addEventListener('click',()=>load(true));
  source.addEventListener('change',()=>load(true));
- if(select.value==='classic')load();
+ if(select.value!=='modern')load();
 })();

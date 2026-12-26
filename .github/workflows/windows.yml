@@ -27,6 +27,8 @@ jobs:
           node --check web/app.js
           if ($LASTEXITCODE) { throw 'Dashboard script syntax failed' }
           node --check web/theme.js
+          if ($LASTEXITCODE) { throw 'Theme script syntax failed' }
+          node --check web/original.js
           if ($LASTEXITCODE) { throw "JavaScript failed" }
           python -m unittest discover -s tests -v
           if ($LASTEXITCODE) { throw "Tests failed" }

@@ -107,7 +107,7 @@ function render(){
   Object.entries(links).map(([id,x])=>`<div class="link between" data-id="${id}"><div class="row">${art(providers[x.kind][1])}<div><h3>${e(x.name)}</h3><small>${e(x.host||providers[x.kind][0])} · ${counts(x.rows.length,'device')} · ${x.updated?'Updated '+new Date(x.updated*1000).toLocaleTimeString():'Waiting'}</small>${x.error?`<p class="danger">${e(x.error)}</p>`:''}${x.kind==='webos'?'<label><input type="checkbox" data-alert '+(x.alerts?'checked':'')+'> Show laundry alerts on this TV</label>':''}</div></div><div class="actions">${btn('Refresh','refresh','secondary')}${x.kind==='samsung'||x.kind==='thinq'?btn('Replace token','link','secondary','data-kind="'+x.kind+'"'):''}${btn('Remove','remove','danger')}</div></div>`).join('');
   return;
  }
- if(!count&&!demo){
+ if(!count&&!demo&&document.documentElement.dataset.theme!=='original'){
   main.innerHTML=section('Welcome home','Connect your first device or explore a sample setup.',btn('Explore demo','demo','secondary'))+
   '<div class="intro"><div class="introMark">'+icon('home')+'</div><div><h2>Add a device</h2><p>Local devices use your home network. Cloud devices use a linked account.</p></div></div>'+
   '<div class="providers">'+Object.keys(providers).map(k=>provider(k,true)).join('')+'</div>';
@@ -115,6 +115,7 @@ function render(){
  }
  const issues=Object.values(links).filter(x=>x.error).length;
  const showing=all.map((r,i)=>[r,i]).filter(([r])=>filter==='All'||filter===group(r)||(filter==='Favorites'&&starred(r))).sort(([a],[b])=>Number(starred(b))-Number(starred(a)));
+ if(window.originalRender?.(showing))return;
  const title=filter==='All'?(demo?'Demo home':'My home'):filter;
  const activeCount=showing.filter(([r])=>!r.error&&(r.on||r.minutes>0||Date.parse(r.finish)>Date.now())).length;
  main.innerHTML=section(title,demo?'Sample devices · No commands are sent':counts(showing.length,'device')+'  ·  '+activeCount+' active',demo?btn('Exit demo','home','secondary'):addButton)+
