@@ -104,6 +104,7 @@ class Lights(Adapter):
         rows = []
         for lamp in self.bridge.lights.items:
             owner = self.bridge.lights.get_device(lamp.id)
+            room = self.bridge.devices.get_room(owner.id) if owner else None
             name = owner.metadata.name if owner else lamp.metadata.name
             keys = ["off" if lamp.on.on else "on"]
             if lamp.dimming:
@@ -111,6 +112,7 @@ class Lights(Adapter):
             if lamp.color:
                 keys.append("color")
             rows.append(card(lamp.id, "light", name, "On" if lamp.on.on else "Off", keys, on=lamp.on.on,
+                             room=room.metadata.name if room else None, roomId=room.id if room else None,
                              brightness=round(lamp.dimming.brightness) if lamp.dimming else None,
                              colors=list(self.colors) if lamp.color else []))
         return rows

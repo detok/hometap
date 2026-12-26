@@ -12,7 +12,7 @@ const e=escapeHtml;
 let links={}, demo=false,page=location.hash==='#connections'?'connections':'home',filter='All',current=null,active=false,busy=false,notice,version=0;
 let sample=[
  {name:'Living room',kind:'receiver',state:'AirPlay',db:-36,on:true,controls:['off','quieter','mute','louder','source'],sources:{AirPlay:'AirPlay',HDMI1:'Console'}},
- {name:'Reading lamp',kind:'light',on:true,state:'On',brightness:72,controls:['off','brightness','color'],colors:['Warm','Daylight','Amber','Rose','Violet','Blue','Mint']},
+ {name:'Reading lamp',room:'Living room',roomId:'living',kind:'light',on:true,state:'On',brightness:72,controls:['off','brightness','color'],colors:['Warm','Daylight','Amber','Rose','Violet','Blue','Mint']},
  {name:'Living room TV',kind:'tv',on:true,state:'HDMI 1',volume:18,controls:['off','quieter','mute','louder','buttons','source'],sources:{HDMI1:'HDMI 1',HDMI2:'HDMI 2'}},
  {name:'Washer',kind:'washer',state:'Rinsing',minutes:18,remote:false,controls:[]},
  {name:'Dryer',kind:'dryer',state:'Idle',remote:false,controls:[]},
@@ -72,8 +72,29 @@ function device(r,i){
  return `<article class="tile ${r.kind} ${enabled&&!r.error?'enabled':''}" data-index="${i}">
  <div class="top">${art(r.kind)}<button class="fav ${fav?'lit':''}" data-do="star" aria-pressed="${fav}" aria-label="Favorite ${label}">${icon('star')}</button>
  ${!r.error&&power(r)?`<button class="toggle ${r.on?'on':''}" role="switch" aria-checked="${r.on}" aria-label="Power ${label}" data-do="power"><i></i></button>`:''}</div>
- <button data-do="open" class="name" aria-label="Open ${label}"><small>${providers[r.brand][0]}</small><b>${label}</b><span>${e(state)}${icon('chev')}</span></button>
+ <button data-do="open" class="name" aria-label="Open ${label}"><small>${providers[r.brand][0]}${r.room?' · '+e(r.room):''}</small><b>${label}</b><span>${e(state)}${icon('chev')}</span></button>
  <div class="quick">${controls}</div></article>`;
+}
+let selectedRoom='';
+const deviceGrid=items=>'<div class="grid">'+items.map(([r,i])=>device(r,i)).join('')+'</div>';
+function lighting(items){
+ const groups=new Map();
+ for(const item of items){
+  const [r]=item;
+  const key=r.roomId?r.id+':'+r.roomId:'unknown';
+  if(!groups.has(key))groups.set(key,{key,name:r.room||'Unassigned',items:[],bridge:links[r.id]?.name});
+  groups.get(key).items.push(item);
+ }
+ const rooms=[...groups.values()].sort((a,b)=>Number(a.key==='unknown')-Number(b.key==='unknown')||a.name.localeCompare(b.name,undefined,{numeric:true}));
+ if(!groups.has(selectedRoom))selectedRoom='';
+ const title=g=>rooms.some(other=>other!==g&&other.name===g.name)&&g.bridge?g.name+' · '+g.bridge:g.name;
+ const chip=(k,name)=>`<button data-do="room" data-room="${e(k)}" aria-pressed="${k===selectedRoom}">${e(name)}</button>`;
+ const picker=rooms.length>1?'<div class="rooms" role="group" aria-label="Filter by room">'+chip('','All rooms')+rooms.map(g=>chip(g.key,title(g))).join('')+'</div>':'';
+ return picker+rooms.filter(g=>!selectedRoom||selectedRoom===g.key).map(g=>{
+  const on=g.items.filter(([r])=>r.on&&!r.error).length;
+  const offline=g.items.filter(([r])=>r.error||r.state==='Unavailable').length;
+  return `<section class="room"><header><h2>${e(title(g))}</h2><small>${on} of ${g.items.length} on${offline?' · '+offline+' unavailable':''}</small></header>${deviceGrid(g.items)}</section>`;
+ }).join('');
 }
 function render(){
  const all=rows(),count=Object.keys(links).length;
@@ -98,7 +119,7 @@ function render(){
  const activeCount=showing.filter(([r])=>!r.error&&(r.on||r.minutes>0||Date.parse(r.finish)>Date.now())).length;
  main.innerHTML=section(title,demo?'Sample devices · No commands are sent':counts(showing.length,'device')+'  ·  '+activeCount+' active',demo?btn('Exit demo','home','secondary'):addButton)+
  (issues&&!demo?`<div class="note between"><span>${counts(issues,'connection')} need attention</span>${btn('Review','connections','secondary')}</div>`:'')+
- (showing.length?'<div class="grid">'+showing.map(([r,i])=>device(r,i)).join('')+'</div>':'<div class="note">'+(filter==='Favorites'?'Select the star on a device to pin it here.':'Checking devices…')+'</div>');
+ (showing.length?(filter==='Lighting'?lighting(showing):deviceGrid(showing)):'<div class="note">'+(filter==='Favorites'?'Select the star on a device to pin it here.':'Checking devices…')+'</div>');
 }
 function popup(title,content){
  body.innerHTML=`<div class="between"><h2>${e(title)}</h2>${btn('×','close','close','aria-label="Close"')}</div>${content}<div class="msg" role="alert"></div>`;
@@ -128,7 +149,7 @@ function openCard(r){
  const has=k=>r.controls.includes(k);
  const action=(k,t,v='',cls='')=>btn(t,'act',cls,`data-key="${k}" data-value="${v}"`);
  const options=(k,label)=>has(k)?`<label>${label}<select data-key="${k}"><option value="">Choose…</option>${Object.entries(r[k+'s']).map(([id,name])=>`<option value="${e(id)}">${e(name)}</option>`).join('')}</select></label>`:'';
- let html=`<div class="readout"><small>${demo?'DEMO · ':''}${providers[r.brand][0]}</small>${e(desc(r))}</div>`;
+ let html=`<div class="readout"><small>${demo?'DEMO · ':''}${providers[r.brand][0]}${r.room?' · '+e(r.room):''}</small>${e(desc(r))}</div>`;
  if(r.error)return popup(r.name,html+'<p>'+e(r.error)+'</p>'+btn('Connections','connections','primary'));
  if(has('brightness'))html+=`<label>Brightness · <output>${r.brightness??0}%</output><input type="range" data-key="brightness" min="1" max="100" value="${r.brightness||1}"></label>`;
  if(has('color'))html+='<div class="colors">'+r.colors.map(c=>`<button aria-label="${c}" title="${c}" style="background:${colors[c]}" data-do="act" data-key="color" data-value="${c}"></button>`).join('')+'</div>';
@@ -188,7 +209,8 @@ document.addEventListener('click',ev=>{
  if(op==='add')add();
  if(op==='link')link(b.dataset.kind,id);
  if(op==='close')dialog.close();
- if(op==='filter'){page='home';filter=b.dataset.filter;render()}
+ if(op==='room'){selectedRoom=b.dataset.room;render()}
+ if(op==='filter'){selectedRoom='';page='home';filter=b.dataset.filter;render()}
  if(op==='star'&&r){const k=uid(r);if(starred(r))favorites.delete(k);else favorites.add(k);localStorage.setItem('hometap.stars',JSON.stringify([...favorites]));render()}
  if(op==='quick'&&r)act(r,b.dataset.key);
  if(op==='open')openCard(r);

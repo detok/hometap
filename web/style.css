@@ -11,3 +11,13 @@ dialog{width:422px;max-width:94vw;max-height:92dvh;padding:0;border-radius:24px;
 @media(max-width:1040px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.providers{grid-template-columns:1fr}.providers .provider:nth-child(n+2){border-top:1px solid var(--line);border-radius:0}.provider em{display:block}.hub small{display:none}}
 @media(max-width:795px){aside{position:relative;width:100%;padding:18px 20px 0;border:0;border-bottom:1px solid var(--line);display:grid;grid-template-columns:1fr auto}.logo{margin:0;font-size:21px}.hub{margin:0;padding:0;border:0}nav{display:flex;grid-row:2;grid-column:1/-1;gap:6px;margin-top:17px;overflow:auto;scrollbar-width:none;padding-bottom:12px}nav button{width:auto;padding:9px 12px;gap:7px;margin:0;font-size:13px}nav small,.eyebrow{display:none}main{margin:0;padding:30px 20px}.lead{margin-bottom:24px}.date{font-size:10px}.intro{padding:21px}.tile{padding:20px}}
 @media(max-width:590px){main{padding:27px 16px}.grid{grid-template-columns:1fr}.lead{flex-wrap:wrap;gap:15px}.lead p{font-size:14px}.primary,.secondary{padding:11px 14px}.introMark{display:none}.providers{padding:3px 7px}.provider em{display:none}.provider{padding:16px 9px}.tile{padding:18px}.tile .name{margin:15px 0}.art{width:43px;height:43px}.link{padding:17px}.actions{gap:3px}.link .row{gap:10px}#body{padding:20px}}
+
+.rooms{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:28px}
+.rooms button{border-radius:22px;background:var(--surface);border:1px solid var(--line);padding:8px 16px;font-size:14px;color:var(--dim);max-width:100%;overflow-wrap:anywhere}
+.rooms button:hover{color:var(--white)}
+.rooms button[aria-pressed=true]{background:#7cf3c119;border-color:#7cf3c144;color:var(--mint)}
+.room+.room{margin-top:36px}
+.room>header{display:flex;align-items:baseline;gap:6px 14px;flex-wrap:wrap;margin:0 0 14px}
+.room h2{font-size:21px;letter-spacing:-.5px;margin:0;overflow-wrap:anywhere}
+.room small,.name small,.readout small{overflow-wrap:anywhere}
+.room>header small{font-size:13px;color:var(--dim)}

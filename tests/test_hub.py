@@ -48,6 +48,18 @@ class HomeTests(unittest.IsolatedAsyncioTestCase):
         await driver.act("1","brightness",50)
         ctrl.set_brightness.assert_awaited_with("1",50)
 
+    async def test_light_rooms(self):
+        lamps=[Box(id=i,on=Box(on=False),dimming=None,color=None) for i in ("a","b","c")]
+        rooms={"dev-a":Box(id="r1",metadata=Box(name="Bathroom")),"dev-b":Box(id="r2",metadata=Box(name="Studio"))}
+        driver=Lights({},None)
+        driver.bridge=Box(lights=Box(items=lamps,get_device=lambda i:Box(id="dev-"+i,metadata=Box(name="Lamp"))),
+                          devices=Box(get_room=rooms.get))
+        rows=await driver.read()
+        self.assertEqual([(r["uid"],r["room"],r["roomId"]) for r in rows],
+                         [("a","Bathroom","r1"),("b","Studio","r2"),("c",None,None)])
+        rooms["dev-a"]=rooms["dev-b"]
+        self.assertEqual((await driver.read())[0]["room"],"Studio")
+
     async def test_laundry(self):
         dev=dict(deviceId="A",deviceInfo=dict(deviceType="DEVICE_WASHER",alias="LG"))
         state=dict(location=dict(locationName="MAIN"),timer=dict(remainHour=1,remainMinute=8),
