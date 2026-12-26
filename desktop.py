@@ -1,6 +1,7 @@
 """Per-user Windows tray and lifecycle, independent of the browser."""
 import asyncio
 import ctypes
+from ctypes import wintypes as wt
 import os
 from pathlib import Path
 import re
@@ -25,6 +26,14 @@ INSTALLED = getattr(sys, "frozen", False) and (EXE.parent / "installed.flag").ex
 STOP = r"Local\HomeTap.Stop"
 LOCK = r"Local\HomeTap.Hub"
 WM_TRAY = win32con.WM_USER + 31
+
+
+# Keep the 64-bit window and menu handles intact and return the selected ID.
+user32 = ctypes.WinDLL("user32", use_last_error=True)
+user32.SetForegroundWindow.argtypes = [wt.HWND]
+user32.SetForegroundWindow.restype = wt.BOOL
+user32.TrackPopupMenuEx.argtypes = [wt.HMENU, wt.UINT, ctypes.c_int, ctypes.c_int, wt.HWND, ctypes.c_void_p]
+user32.TrackPopupMenuEx.restype = wt.UINT
 
 
 def message(text, flags=0):
@@ -78,14 +87,14 @@ class Desktop:
                 flags=(win32con.MF_CHECKED if checked else 0) | (0 if enabled else win32con.MF_GRAYED)
                 win32gui.AppendMenu(m,flags,i,title)
             def sep():
-                win32gui.AppendMenu(m,win32con.MF_SEPARATOR,0,None)
+                win32gui.AppendMenu(m,win32con.MF_SEPARATOR,0,"")
             add(1,"Open dashboard")
             add(2,"Connections and settings")
             sep()
             startup=get(RUN,NAME)==self.cmd
             auto=bool(get(PREF,"AutoUpdate",1))
             add(3,"Start with Windows",startup,INSTALLED)
-            add(4,"Automatic updates",auto,INSTALLED)
+            add(4,"&Automatic updates",auto,INSTALLED)
             add(5,"Checking..." if self.checking else "Check for updates",False,INSTALLED and not self.checking)
             sep()
             add(6,"Restart HomeTap")
@@ -93,8 +102,10 @@ class Desktop:
             sep()
             add(8,"HomeTap  "+VERSION,False,False)
             x,y=win32gui.GetCursorPos()
-            win32gui.SetForegroundWindow(self.hwnd)
-            choice=win32gui.TrackPopupMenu(m,win32con.TPM_RETURNCMD|win32con.TPM_RIGHTBUTTON,x,y,0,self.hwnd,None)
+            # Windows can deny foreground activation. Still show the menu.
+            user32.SetForegroundWindow(self.hwnd)
+            flags=win32con.TPM_RETURNCMD | win32con.TPM_RIGHTBUTTON
+            choice=user32.TrackPopupMenuEx(m,flags,x,y,self.hwnd,None)
             win32gui.PostMessage(self.hwnd,win32con.WM_NULL,0,0)
             if choice in (1,2):
                 webbrowser.open(self.base+("/#connections" if choice==2 else ""))
@@ -121,9 +132,10 @@ class Desktop:
         def dispatch(hwnd,msg,w,l):
             try:
                 if msg==WM_TRAY:
-                    if l==win32con.WM_LBUTTONUP:
+                    event=l & 0xffff
+                    if event==win32con.WM_LBUTTONUP:
                         webbrowser.open(self.base)
-                    elif l==win32con.WM_RBUTTONUP:
+                    elif event in (win32con.WM_RBUTTONUP,win32con.WM_CONTEXTMENU):
                         self.menu()
                 elif msg==win32con.WM_CLOSE:
                     win32gui.DestroyWindow(hwnd)

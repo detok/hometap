@@ -63,8 +63,8 @@ jobs:
             if ($i -ge 45) { throw "HomeTap failed to start" }
             Invoke-RestMethod http://127.0.0.1:8765/api -Headers @{'X-HomeTap'='1'}
             Start-Sleep 2
-            python -c "import win32gui; assert win32gui.FindWindow('HomeTapTray','HomeTap')"
-            if ($LASTEXITCODE) { throw 'Tray missing' }
+            python tests/tray_smoke.py
+            if ($LASTEXITCODE) { throw 'Tray menu failed' }
           }
           Test-Hub
           $setup=Start-Process dist/HomeTapSetup.exe -ArgumentList '/VERYSILENT /NORESTART /SUPPRESSMSGBOXES /UPDATE=1' -PassThru
