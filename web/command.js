@@ -125,7 +125,7 @@
  document.addEventListener('pointerdown',ev=>{
   if(ev.target.matches?.('input[type=range]'))editing=true;
  },true);
- function endEdit(){editing=false;if(redrawPending&&!window.lightPending())settle();}
+ function endEdit(){editing=false;setTimeout(()=>{if(redrawPending&&!editing&&!window.lightPending())settle();},0);}
  document.addEventListener('pointerup',endEdit,true);
  document.addEventListener('pointercancel',endEdit,true);
  window.addEventListener?.('blur',endEdit);
