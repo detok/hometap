@@ -126,6 +126,37 @@ class Lights(Adapter):
         else:
             await ctrl.set_state(uid, on=action == "on")
 
+    async def act_room(self, room_id, members, action, value):
+        """Use the native grouped light only for a verified complete room."""
+        if not room_id or not self.bridge:
+            return False
+        groups = getattr(self.bridge, "groups", None)
+        if groups is None:
+            return False
+        room = groups.room.get(room_id)
+        if not room or not room.grouped_light:
+            return False
+        actual = {lamp.id for lamp in groups.room.get_lights(room_id)}
+        if actual != {r["uid"] for r in members}:
+            return False
+        if action in ("brightness", "color") and not all(
+            action in r["controls"] and (action != "color" or value in r.get("colors", []))
+            for r in members
+        ):
+            return False
+        if action in ("on", "off"):
+            if not all(set(r["controls"]) & {"on", "off"} for r in members):
+                return False
+            args = dict(on=action == "on")
+        elif action == "brightness":
+            args = dict(on=True, brightness=max(1, min(100, int(value))))
+        elif action == "color":
+            args = dict(on=True, color_xy=self.colors[value])
+        else:
+            return False
+        await groups.grouped_light.set_state(room.grouped_light, **args)
+        return True
+
     async def close(self):
         if self.bridge:
             await self.bridge.close()

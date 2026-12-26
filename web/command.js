@@ -108,22 +108,74 @@
   main.innerHTML=`<div class="cc-shell"><header class="cc-header"><div class="cc-elbow"></div><div><small>HOMETAP / COMMAND CENTER</small><h1>${e(name)}</h1></div><div class="cc-header-tail"><span>${demo?'DEMO / NO COMMANDS SENT':'LOCAL CONTROL'}</span><i></i></div></header><div class="cc-workspace"><div class="cc-primary">${contents[0]}</div><div class="cc-secondary">${contents.slice(1).join('')}</div></div><footer class="cc-footer"><i></i><span>${demo?'SIMULATION MODE':'HOMETAP / LOCAL SYSTEM'}</span>${button(demo?'Exit demo':'Refresh',''+(demo?'exit':'refresh'))}<i></i></footer></div>`;
   return true;
  };
+ // A FIFO buffer with adjacent last-value coalescing. A room write never
+ // overtakes a subsequent individual write (or vice versa).
+ const lightQueue=[];
+ let draining=false, editing=false, redrawPending=false;
+ window.lightPending=()=>draining||lightQueue.length>0;
+ window.lightEditing=()=>editing;
+ function settle(){
+  if(editing){redrawPending=true;return;}
+  redrawPending=false;
+  render();
+  if(typeof dialog!=='undefined'&&dialog.open&&typeof current!=='undefined'&&current){
+   const r=byId(uid(current));if(r)openCard(r);
+  }
+ }
+ document.addEventListener('pointerdown',ev=>{
+  if(ev.target.matches?.('input[type=range]'))editing=true;
+ },true);
+ function endEdit(){editing=false;if(redrawPending&&!window.lightPending())settle();}
+ document.addEventListener('pointerup',endEdit,true);
+ document.addEventListener('pointercancel',endEdit,true);
+ window.addEventListener?.('blur',endEdit);
+ function enqueue(scope,k,v,requests){
+  return new Promise(resolve=>{
+   const last=lightQueue[lightQueue.length-1];
+   // Do not merge across power, other targets, or other action types.
+   if(last&&last.scope===scope&&last.k===k&&['brightness','color'].includes(k)){
+    last.requests=requests;last.waiters.push(resolve);
+   }else lightQueue.push({scope,k,requests,waiters:[resolve]});
+   drain();
+  });
+ }
+ async function drain(){
+  if(draining)return;
+  draining=true;
+  let errors=[], count=0;
+  try{
+   while(lightQueue.length){
+    const job=lightQueue.shift();
+    for(const request of job.requests){
+     try{await api(request);count++;}
+     catch(err){errors.push(err.message||'Lighting command failed');}
+    }
+    job.waiters.forEach(done=>done());
+   }
+  }finally{
+   draining=false;
+   settle();
+   if(errors.length)message(errors.join(' / '));
+  }
+ }
+ window.queueLightAction=(r,k,v)=>{
+  if(busy||!can(r,k))return;
+  return enqueue('device:'+uid(r),k,v,[{op:'act',id:r.id,uid:r.uid,action:k,value:v}]);
+ };
  async function runBatch(scope,k,v){
-  if(batch||busy)return;
+  if(busy)return;
   const lamps=rows().filter(r=>group(r)==='Lighting'), scopedLights=scope==='all'?lamps:scope.startsWith('device:')?lamps.filter(r=>uid(r)===scope.slice(7)):lamps.filter(r=>keyFor(r)===scope);
-  const targets=scopedLights.filter(r=>can(r,k)&&(k!=='color'||r.colors?.includes(v))).map(uid);
+  const targets=scopedLights.filter(r=>can(r,k)&&(k!=='color'||r.colors?.includes(v)));
   if(!targets.length)return;
   if(scope==='all'&&['on','off'].includes(k)&&!confirm((k==='on'?'Turn on':'Turn off')+' all '+targets.length+' controllable lights?'))return;
-  batch=true;busy=true;let succeeded=0, failed=0;
-  try{
-   for(const id of targets){
-    const r=byId(id);if(!r||!can(r,k)){failed++;continue;}
-    try{
-     if(demo){act(r,k,v);}else await api({op:'act',id:r.id,uid:r.uid,action:k,value:v});
-     succeeded++;
-    }catch(err){failed++;}
-   }
-  }finally{batch=false;busy=false;render();message(succeeded+' light'+(succeeded===1?'':'s')+' updated'+(failed?' / '+failed+' failed or changed':'')+'.');}
+  if(demo){for(const r of targets)act(r,k,v);message(targets.length+' lights updated.');return;}
+  if(scope.startsWith('device:'))return window.queueLightAction(targets[0],k,v);
+  const requests=new Map();
+  for(const r of targets){
+   const roomId=r.roomId||null,key=JSON.stringify([r.id,roomId]);
+   requests.set(key,{op:'light_group',id:r.id,roomId,action:k,value:v});
+  }
+  return enqueue(scope,k,v,[...requests.values()]);
  }
  document.addEventListener('click',ev=>{
   const b=ev.target.closest('[data-cc]');if(!b||busy||batch||b.disabled||document.documentElement.dataset.theme!=='command')return;
@@ -144,6 +196,6 @@
   const t=ev.target;if(!t.dataset.ccRange||busy||batch||document.documentElement.dataset.theme!=='command')return;
   const v=Math.round(clamp(t.value));
   if(t.dataset.ccRange==='batch')return runBatch(t.dataset.scope,'brightness',v);
-  else{const r=rows()[Number(t.dataset.index)];if(r&&can(r,'brightness'))act(r,'brightness',v);}
+  else{const r=rows()[Number(t.dataset.index)];if(r&&can(r,'brightness'))return demo?act(r,'brightness',v):window.queueLightAction(r,'brightness',v);}
  });
 })();

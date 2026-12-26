@@ -60,6 +60,42 @@ class HomeTests(unittest.IsolatedAsyncioTestCase):
         rooms["dev-a"]=rooms["dev-b"]
         self.assertEqual((await driver.read())[0]["room"],"Studio")
 
+    async def test_native_hue_group(self):
+        driver=Lights({},None)
+        group=Box(set_state=AsyncMock())
+        room=Box(grouped_light="group-id")
+        controller=Box(get=lambda rid:room,get_lights=lambda rid:[Box(id="a"),Box(id="b")])
+        driver.bridge=Box(groups=Box(room=controller,grouped_light=group))
+        members=[dict(uid=i,controls=["on","brightness","color"],colors=["Warm"]) for i in ("a","b")]
+        self.assertTrue(await driver.act_room("room-id",members,"brightness",65))
+        group.set_state.assert_awaited_once_with("group-id",on=True,brightness=65)
+        group.set_state.reset_mock()
+        self.assertTrue(await driver.act_room("room-id",members,"color","Warm"))
+        group.set_state.assert_awaited_once_with("group-id",on=True,color_xy=driver.colors["Warm"])
+        group.set_state.reset_mock()
+        self.assertTrue(await driver.act_room("room-id",members,"off",None))
+        group.set_state.assert_awaited_once_with("group-id",on=False)
+        self.assertFalse(await driver.act_room("room-id",members[:1],"brightness",42))
+        self.assertFalse(await driver.act_room(None,members,"brightness",42))
+
+    async def test_hub_group_native_and_fallback(self):
+        link=app.Link({"kind":"hue","name":"Bridge"},None)
+        link.rows=[dict(uid="a",kind="light",roomId="r",controls=["on","brightness"]),
+                   dict(uid="b",kind="light",roomId="r",controls=["off","brightness"]),
+                   dict(uid="c",kind="light",roomId="else",controls=["on","brightness"])]
+        link.driver.act_room=AsyncMock(return_value=True)
+        link.driver.act=AsyncMock()
+        link.refresh=AsyncMock()
+        await link.light_group("r","brightness",55)
+        link.driver.act_room.assert_awaited_once_with("r",link.rows[:2],"brightness",55)
+        link.driver.act.assert_not_awaited()
+        link.refresh.assert_awaited_once()
+        link.driver.act_room.return_value=False
+        await link.light_group("r","brightness",25)
+        self.assertEqual([c.args for c in link.driver.act.await_args_list],[("a","brightness",25),("b","brightness",25)])
+        with self.assertRaises(Problem):
+            await link.light_group("missing","off",None)
+
     async def test_laundry(self):
         dev=dict(deviceId="A",deviceInfo=dict(deviceType="DEVICE_WASHER",alias="LG"))
         state=dict(location=dict(locationName="MAIN"),timer=dict(remainHour=1,remainMinute=8),

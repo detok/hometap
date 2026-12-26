@@ -171,8 +171,8 @@ async function api(data){
  if(rev===version){
   const changed=JSON.stringify(links)!==JSON.stringify(out);
   links=out;
-  if(!active||changed&&!demo)render();
-  if(changed&&dialog.open&&current&&!demo&&!busy&&!body.contains(document.activeElement)){
+  if((!active||changed&&!demo)&&!window.lightPending?.()&&!window.lightEditing?.())render();
+  if(changed&&dialog.open&&current&&!demo&&!busy&&!window.lightPending?.()&&!window.lightEditing?.()&&!body.contains(document.activeElement)){
    const updated=rows().find(d=>d.id===current.id&&d.uid===current.uid);
    if(updated)openCard(updated);
   }
@@ -180,7 +180,7 @@ async function api(data){
  }
 }
 async function perform(data,after){
- if(busy)return;
+ if(busy||window.lightPending?.()){if(!busy)message('Lighting commands are still being sent.');return;}
  busy=true;const locked=[...document.querySelectorAll('button,input,select')].filter(b=>!b.disabled);locked.forEach(b=>b.disabled=true);
  if(dialog.open)message(data.op==='connect'?'Connecting…':'Updating…');
  try{await api(data);after?.()}
@@ -199,6 +199,7 @@ function act(r,key,value){
   if(key==='color')r.color=value;
   render();if(dialog.open)openCard(r);if(key==='buttons')message('Demo key · '+value);return;
  }
+ if(r.kind==='light'&&['on','off','brightness','color'].includes(key)&&window.queueLightAction)return window.queueLightAction(r,key,value);
  perform({op:'act',id:r.id,uid:r.uid,action:key,value},()=>{
   const fresh=rows().find(d=>d.uid===r.uid&&r.id===d.id);
   if(dialog.open&&fresh)openCard(fresh);
@@ -233,7 +234,7 @@ document.addEventListener('submit',ev=>{
  perform({op:'connect',...data},()=>{dialog.close();page='home';demo=false;filter='All';render()});
 });
 async function poll(){
- if(busy||document.querySelector('input[type=range]:active'))return;
+ if(busy||window.lightPending?.()||window.lightEditing?.()||document.querySelector('input[type=range]:active'))return;
  try{await api()}
  catch{active=false;$('#online').textContent='Hub offline';$('#online').className='online bad';if(!main.children.length)main.textContent='Waiting for the HomeTap service…'}
 }

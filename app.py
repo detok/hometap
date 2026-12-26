@@ -102,6 +102,43 @@ class Link:
         await asyncio.sleep(.45)
         await self.refresh()
 
+    async def light_group(self, room_id, action, value):
+        """Operate one actual room on this bridge, or its unassigned lights."""
+        if self.c["kind"] not in ("hue", "samsung") or self.error:
+            raise Problem("Lighting connection unavailable.")
+        if action not in ("on", "off", "brightness", "color"):
+            raise Problem("Unknown lighting action.")
+        if room_id is not None and not isinstance(room_id, str):
+            raise Problem("Invalid room.")
+        if action == "brightness":
+            value = int(value)
+            if not 1 <= value <= 100:
+                raise Problem("Brightness must be 1–100.")
+        members = [r for r in self.rows if r.get("kind") == "light"
+                   and (r.get("roomId") or None) == room_id]
+        targets = [r for r in members if action in r["controls"]
+                   and (action != "color" or value in r.get("colors", []))]
+        if not targets:
+            raise Problem("No lights in this room support that action.")
+        failures = 0
+        sent = 0
+        try:
+            async with asyncio.timeout(35):
+                if self.c["kind"] == "hue" and await self.driver.act_room(room_id, members, action, value):
+                    sent = len(targets)
+                else:
+                    for row in targets:
+                        try:
+                            await self.driver.act(row["uid"], action, value)
+                            sent += 1
+                        except Exception:
+                            failures += 1
+        finally:
+            await asyncio.sleep(.15)
+            await self.refresh()
+        if failures:
+            raise Problem(f"{sent} lights updated; {failures} failed.")
+
 
 class Hub:
     def __init__(self):
@@ -190,6 +227,12 @@ class Hub:
                     elif op=="alerts" and link.c["kind"]=="webos":
                         link.c["alerts"]=bool(body["value"])
                         self.save()
+                    elif op=="light_group":
+                        async with link.lock:
+                            try:
+                                await link.light_group(body.get("roomId"),body["action"],body.get("value"))
+                            except Exception as exc:
+                                raise Problem(friendly(exc,link.c["kind"])) from exc
                     elif op=="act":
                         async with link.lock:
                             try:

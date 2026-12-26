@@ -22,18 +22,37 @@ async function testActions(){
  const scope=JSON.stringify(['bridge','r1']);
  const click=(dataset)=>listeners.click({target:{closest:()=>({dataset,disabled:false})}});
  const room=(key,value='')=>click({cc:'batch',scope,key,value});
- const check=(expected)=>{assert.deepEqual(calls.splice(0).map(x=>[x.id,x.uid,x.action,x.value]),expected);};
- await room('off');check([['bridge','1','off',''],['bridge','3','off','']]);
+ const check=(expected)=>{assert.deepEqual(calls.splice(0).map(x=>[x.op,x.id,x.roomId??x.uid,x.action,x.value]),expected);};
+ await room('off');check([['light_group','bridge','r1','off','']]);
  await listeners.change({target:{dataset:{ccRange:'batch',scope},value:'42'}});
- check([['bridge','1','brightness',42],['bridge','3','brightness',42]]);
- await room('color','Warm');check([['bridge','1','color','Warm']]);
+ check([['light_group','bridge','r1','brightness',42]]);
+ await room('color','Warm');check([['light_group','bridge','r1','color','Warm']]);
  await click({cc:'batch',scope:JSON.stringify(['bridge2','r1']),key:'on',value:''});
- check([['bridge2','2','on','']]);
+ check([['light_group','bridge2','r1','on','']]);
  await click({cc:'batch',scope:'all',key:'brightness',value:'60'});
- check([['bridge','1','brightness','60'],['bridge2','2','brightness','60'],['bridge','3','brightness','60']]);
+ check([['light_group','bridge','r1','brightness','60'],['light_group','bridge2','r1','brightness','60']]);
  ctx.confirm=()=>false;await click({cc:'batch',scope:'all',key:'off',value:''});check([]);
+ // Hold the first request open, then move the same fader twice while busy.
+ let release;
+ ctx.api=async x=>{calls.push(x);if(!release)await new Promise(resolve=>release=resolve);};
+ const q1=ctx.window.queueLightAction(lamp,'brightness',20);
+ const q2=ctx.window.queueLightAction(lamp,'brightness',45);
+ const q3=ctx.window.queueLightAction(lamp,'brightness',80);
+ assert.equal(ctx.window.lightPending(),true);
+ assert.equal(calls.length,1);
+ release();
+ await Promise.all([q1,q2,q3]);
+ check([['act','bridge','1','brightness',20],['act','bridge','1','brightness',80]]);
+ assert.equal(ctx.window.lightPending(),false);
+ ctx.api=async x=>{calls.push(x)};
+ // A room command must not overtake an intervening individual adjustment.
+ const p1=room('brightness',10);
+ const p2=ctx.window.queueLightAction(lamp,'brightness',90);
+ const p3=room('brightness',30);
+ await Promise.all([p1,p2,p3]);
+ check([['light_group','bridge','r1','brightness',10],['act','bridge','1','brightness',90],['light_group','bridge','r1','brightness',30]]);
  ctx.demo=true;await room('off');assert.deepEqual(calls.splice(0).map(x=>[x.demo,x.uid,x.action]),[[true,'1','off'],[true,'3','off']]);
  assert.equal(ctx.busy,false);assert.ok(messages.some(s=>s.includes('2 lights updated')));
- console.log('Command Center rendering and lighting action tests passed');
+ console.log('Command Center rendering, native room dispatch and fader queue tests passed');
 }
 testActions().catch(err=>{console.error(err);process.exitCode=1;});
