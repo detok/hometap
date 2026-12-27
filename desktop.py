@@ -111,6 +111,7 @@ class Desktop:
                 webbrowser.open(self.base+("/#connections" if choice==2 else ""))
             elif choice==3:
                 write(RUN,NAME,None if startup else self.cmd)
+                write(PREF,"StartupConfigured",1)
             elif choice==4:
                 write(PREF,"AutoUpdate",int(not auto))
                 self.next_check=time.monotonic()+5
@@ -213,6 +214,19 @@ class Desktop:
 
     async def run(self,hub):
         self.hub=hub
+        if INSTALLED:
+            try:
+                if get(PREF,"StartupConfigured",0)!=1:
+                    write(RUN,NAME,self.cmd)
+                    write(PREF,"StartupConfigured",1)
+            except OSError:
+                pass
+        def startup_status():
+            try:
+                return get(RUN,NAME)==self.cmd if INSTALLED else None
+            except OSError:
+                return None
+        hub.startup_status=startup_status
         thread=threading.Thread(target=self.tray,daemon=True)
         thread.start()
         try:

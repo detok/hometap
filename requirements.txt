@@ -3,3 +3,4 @@ aiowebostv==2.1.0
 aiohue==4.9.5
 thinqconnect==1.0.15
 pywin32==311; platform_system=="Windows"
+psutil==6.1.1

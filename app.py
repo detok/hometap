@@ -13,6 +13,7 @@ from aiohttp import web
 from devices import ADAPTERS, Problem, private_ip
 from receiver_artwork import ReceiverArtwork
 from ui_updates import Interface
+from telemetry import Telemetry
 from version import VERSION
 
 PORT=8765
@@ -254,7 +255,7 @@ class Hub:
 async def guard(request,handler):
     if request.host!=f"127.0.0.1:{PORT}" or request.headers.get("Origin",BASE)!=BASE:
         raise web.HTTPForbidden()
-    if request.path in ("/api","/theme") and request.headers.get("X-HomeTap")!="1":
+    if request.path in ("/api","/theme","/system","/network") and request.headers.get("X-HomeTap")!="1":
         raise web.HTTPForbidden()
     response=await handler(request)
     response.headers.update({"Cache-Control":"no-store","Content-Security-Policy":"default-src 'self'; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'","X-Content-Type-Options":"nosniff"})
@@ -269,6 +270,27 @@ def make_app(hub=None):
     app.router.add_get("/api",hub.api)
     app.router.add_post("/api",hub.api)
     hub.interface=Interface(WEB,STORE.parent/"Interface",VERSION)
+    hub.telemetry=Telemetry()
+    async def stop_telemetry(app):
+        await hub.telemetry.close()
+    app.on_cleanup.append(stop_telemetry)
+    async def system(req):
+        result=await hub.telemetry.system()
+        startup=getattr(hub,"startup_status",lambda:None)()
+        return web.json_response({**result,"startup":startup,"core":VERSION,"interface":hub.interface.revision})
+    async def network(req):
+        if req.method=="POST":
+            if req.content_type!="application/json":
+                raise web.HTTPForbidden()
+            try:
+                body=await req.json()
+                await hub.telemetry.start(body.get("scope"))
+            except (ValueError,TypeError,AttributeError):
+                return web.json_response({"message":"Choose an available local subnet; only one sweep can run at a time."},status=400)
+        result=await hub.telemetry.network()
+        result["known"]=[dict(ip=v.c["host"],name=v.c["name"],kind=v.c["kind"],error=bool(v.error))
+                         for v in hub.links.values() if v.c.get("host")]
+        return web.json_response(result)
     async def index(req):
         return web.Response(text=hub.interface.index(),content_type="text/html")
     async def asset(req):
@@ -286,6 +308,9 @@ def make_app(hub=None):
     app.router.add_get("/theme-art/{name}",artwork.asset)
     app.router.add_get("/",index)
     app.router.add_get("/update-status",version_status)
+    app.router.add_get("/system",system)
+    app.router.add_get("/network",network)
+    app.router.add_post("/network",network)
     app.router.add_get(r"/ui/{revision:[0-9]{1,12}}/{name:.+}",asset)
     app.router.add_get("/{name:.+}",asset)
     return app

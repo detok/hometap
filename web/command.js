@@ -1,7 +1,7 @@
 /* HomeTap Command Center: original scalable LCARS-inspired instrument layouts. */
 (() => {
- const modes=[['All','Home','01'],['Lighting','Lighting','02'],['TV & audio','TV / Audio','03'],['Laundry','Laundry','04'],['Switches','Switches','05'],['Favorites','Favorites','06'],['connections','Settings','07']];
- const accent={'All':'#ffb568','Lighting':'#ffc16f','TV & audio':'#9faef5','Laundry':'#a5d7e9','Switches':'#a7cda8','Favorites':'#c4a1e1','connections':'#eea0a1'};
+ const modes=[['All','Home','01'],['Lighting','Lighting','02'],['TV & audio','TV / Audio','03'],['Laundry','Laundry','04'],['Switches','Switches','05'],['Computer','Computer','06'],['Network','Network','07'],['Favorites','Favorites','08'],['connections','Settings','09']];
+ const accent={'All':'#ffb568','Lighting':'#ffc16f','TV & audio':'#9faef5','Laundry':'#a5d7e9','Switches':'#a7cda8','Computer':'#a0b9ff','Network':'#e7a5d7','Favorites':'#c4a1e1','connections':'#eea0a1'};
  let mode='', selected='', selectedGroup='', expanded=false, batch=false;
  const available=r=>!r.error&&!/unavailable/i.test(r.state||'');
  const can=(r,k)=>available(r)&&r.controls.includes(k);
@@ -35,7 +35,7 @@
  function navConsole(all){
   $('#nav').innerHTML=modes.map(([k,name,num])=>{
    const n=k==='All'?all.length:k==='Favorites'?all.filter(starred).length:all.filter(r=>group(r)===k).length;
-   return `<button data-cc="mode" data-mode="${e(k)}" class="${mode===k?'selected':''}" aria-current="${mode===k?'page':'false'}" style="--mode-color:${accent[k]}"><i>${num}</i><span>${e(name)}</span>${k!=='connections'?'<small>'+n+'</small>':''}</button>`;
+   return `<button data-cc="mode" data-mode="${e(k)}" class="${mode===k?'selected':''}" aria-current="${mode===k?'page':'false'}" style="--mode-color:${accent[k]}"><i>${num}</i><span>${e(name)}</span>${!['connections','Computer','Network'].includes(k)?'<small>'+n+'</small>':''}</button>`;
   }).join('');
  }
  function overview(all){
@@ -103,9 +103,11 @@
   const all=rows(), rs=mode==='Favorites'?all.filter(starred):all.filter(r=>group(r)===mode);
   navConsole(all);
   document.documentElement.style.setProperty('--cc-accent',accent[mode]||accent.All);
-  const contents=mode==='connections'?config():mode==='Lighting'?lightingView(rs):mode==='TV & audio'?entertainment(rs):mode==='Laundry'?laundry(rs):mode==='Switches'?switches(rs):mode==='Favorites'?favoritesView(rs):overview(all);
+  const contents=['Computer','Network'].includes(mode)?[window.opsView?.(mode)||empty('Telemetry unavailable.'),'']:mode==='connections'?config():mode==='Lighting'?lightingView(rs):mode==='TV & audio'?entertainment(rs):mode==='Laundry'?laundry(rs):mode==='Switches'?switches(rs):mode==='Favorites'?favoritesView(rs):overview(all);
+  if(mode==='All'&&window.opsView)contents[1]+=window.opsView('Home');
   const name=modes.find(x=>x[0]===mode)?.[1]||'Home';
   main.innerHTML=`<div class="cc-shell"><header class="cc-header"><div class="cc-elbow"></div><div><small>HOMETAP / COMMAND CENTER</small><h1>${e(name)}</h1></div><div class="cc-header-tail"><span>${demo?'DEMO / NO COMMANDS SENT':'LOCAL CONTROL'}</span><i></i></div></header><div class="cc-workspace"><div class="cc-primary">${contents[0]}</div><div class="cc-secondary">${contents.slice(1).join('')}</div></div><footer class="cc-footer"><i></i><span>${demo?'SIMULATION MODE':'HOMETAP / LOCAL SYSTEM'}</span>${button(demo?'Exit demo':'Refresh',''+(demo?'exit':'refresh'))}<i></i></footer></div>`;
+  window.opsRefresh?.();
   return true;
  };
  // A FIFO buffer with adjacent last-value coalescing. A room write never
